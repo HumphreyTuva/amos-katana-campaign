@@ -42,5 +42,10 @@ if not DEBUG:
 MPESA_ENV = os.environ.get("MPESA_ENV", "sandbox")
 MPESA_KEY = os.environ.get("MPESA_CONSUMER_KEY", ""); MPESA_SECRET = os.environ.get("MPESA_CONSUMER_SECRET", "")
 MPESA_SHORTCODE = os.environ.get("MPESA_SHORTCODE", "174379"); MPESA_PASSKEY = os.environ.get("MPESA_PASSKEY", "")
+# Paybill (default): MPESA_TXN_TYPE=CustomerPayBillOnline, PartyB = the paybill.
+# Buy Goods Till: MPESA_TXN_TYPE=CustomerBuyGoodsOnline, SHORTCODE = store/head-office number, PARTY_B = the till number.
+MPESA_TILL = os.environ.get("MPESA_TILL_NUMBER", "")  # if set, the site behaves as a Buy Goods Till
+MPESA_TXN_TYPE = os.environ.get("MPESA_TXN_TYPE") or ("CustomerBuyGoodsOnline" if MPESA_TILL else "CustomerPayBillOnline")
+MPESA_PARTY_B = os.environ.get("MPESA_PARTY_B") or MPESA_TILL or MPESA_SHORTCODE
 MPESA_CALLBACK_BASE = os.environ.get("MPESA_CALLBACK_BASE", "")  # https://your-domain
 MPESA_CALLBACK_TOKEN = os.environ.get("MPESA_CALLBACK_TOKEN", "change-me")

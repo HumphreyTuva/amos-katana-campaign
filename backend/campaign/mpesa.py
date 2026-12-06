@@ -1,6 +1,8 @@
-import base64, re, requests
+import base64, logging, re, requests
 from datetime import datetime
 from django.conf import settings as S
+
+log = logging.getLogger(__name__)
 
 def _base(): return "https://sandbox.safaricom.co.ke" if S.MPESA_ENV == "sandbox" else "https://api.safaricom.co.ke"
 
@@ -19,10 +21,13 @@ def stk_push(phone, amount, ref):
     ts = datetime.now().strftime("%Y%m%d%H%M%S")
     pwd = base64.b64encode(f"{S.MPESA_SHORTCODE}{S.MPESA_PASSKEY}{ts}".encode()).decode()
     body = {"BusinessShortCode": S.MPESA_SHORTCODE, "Password": pwd, "Timestamp": ts,
-            "TransactionType": "CustomerPayBillOnline", "Amount": amount, "PartyA": phone,
-            "PartyB": S.MPESA_SHORTCODE, "PhoneNumber": phone,
+            "TransactionType": S.MPESA_TXN_TYPE, "Amount": amount, "PartyA": phone,
+            "PartyB": S.MPESA_PARTY_B, "PhoneNumber": phone,
             "CallBackURL": f"{S.MPESA_CALLBACK_BASE}/api/mpesa/callback/{S.MPESA_CALLBACK_TOKEN}/",
-            "AccountReference": ref, "TransactionDesc": "Campaign contribution"}
+            "AccountReference": ref, "TransactionDesc": "Donation"}
     r = requests.post(_base() + "/mpesa/stkpush/v1/processrequest", json=body,
                       headers={"Authorization": f"Bearer {_token()}"}, timeout=20)
-    r.raise_for_status(); return r.json()
+    if not r.ok or str(r.json().get("ResponseCode")) != "0":
+        log.error("STK push rejected (%s): %s", r.status_code, r.text)  # shows in the runserver console
+        raise RuntimeError("STK push rejected")
+    return r.json()

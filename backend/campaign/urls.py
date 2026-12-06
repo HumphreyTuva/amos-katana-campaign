@@ -4,7 +4,7 @@ from .admin_api import router, login, logout
 urlpatterns = [
     path("pillars/", v.PillarList.as_view()), path("media/", v.MediaList.as_view()), path("news/", v.NewsList.as_view()),
     path("story/", v.StoryList.as_view()), path("plan/", v.PlanList.as_view()),
-    path("donations/", v.DonationCreate.as_view()), path("volunteers/", v.VolunteerCreate.as_view()),
+    path("donations/", v.DonationCreate.as_view()), path("donations/status/", v.donation_status), path("volunteers/", v.VolunteerCreate.as_view()),
     path("feedback/", v.FeedbackCreate.as_view()),
     path("mpesa/callback/<str:token>/", v.mpesa_callback),
     path("admin/stats/", v.stats),

@@ -28,3 +28,10 @@ Production: your web host must serve index.html for the /manage path (single-pag
 cd backend; python manage.py makemigrations campaign; python manage.py migrate
 (adds Media, News, My Story and My Plan; the old Video table is replaced by Media)
 Edit frontend/src/config.js for phone/email, the Till number and bank details, and the fixed wording.
+
+## M-Pesa STK push (Daraja)
+1. Test in the sandbox first (shortcode 174379 and the sandbox passkey from the Daraja portal). Keep the defaults in .env.
+2. MPESA_CALLBACK_BASE must be a public https address (e.g. your live domain or a tunnel such as ngrok). localhost will not receive callbacks.
+3. For a Buy Goods Till: go live on the Daraja portal for that till, then set MPESA_ENV=production, MPESA_TILL_NUMBER=<till>,
+   MPESA_SHORTCODE=<the store/head-office number shown on the portal>, and that till's own consumer key, secret and passkey.
+4. If a payment prompt does not arrive, the real reason is printed in the terminal where runserver is running.

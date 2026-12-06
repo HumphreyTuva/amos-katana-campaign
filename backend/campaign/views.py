@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db.models import Count, Sum
 from rest_framework import generics
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
@@ -11,6 +11,7 @@ from .models import *
 from .serializers import *
 
 class FormThrottle(AnonRateThrottle): rate = "10/min"; scope = "form"
+class StatusThrottle(AnonRateThrottle): rate = "30/min"; scope = "status"
 
 class PillarList(generics.ListAPIView):
     queryset = Pillar.objects.all(); serializer_class = PillarS; permission_classes = [AllowAny]; pagination_class = None
@@ -33,8 +34,24 @@ class DonationCreate(generics.CreateAPIView):
             r = mpesa.stk_push(d.phone, d.amount, f"DON{d.id}")
             d.checkout_id = r["CheckoutRequestID"]; d.save(update_fields=["checkout_id"])
         except Exception:
+            import logging; logging.getLogger(__name__).exception("M-Pesa STK push failed")
             d.status = "failed"; d.save(update_fields=["status"])
             raise APIException("Could not start the M-Pesa payment. Please try again.")
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([StatusThrottle])
+def donation_status(request):
+    """Lets the website ask whether a payment it started has been confirmed. Needs the signed token from the POST."""
+    from django.core import signing
+    try:
+        did = signing.loads(request.query_params.get("t", ""), salt="donation-status", max_age=3600)
+    except signing.BadSignature:
+        return Response({"detail": "Invalid or expired reference."}, status=400)
+    d = Donation.objects.filter(id=did).first()
+    if not d: return Response(status=404)
+    return Response({"status": d.status, "amount": d.amount, "receipt": d.receipt})
 
 @api_view(["POST"])
 @authentication_classes([])

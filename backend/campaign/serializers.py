@@ -18,9 +18,13 @@ class PhoneMixin:
         try: return normalize_phone(v)
         except ValueError as e: raise serializers.ValidationError(str(e))
 
+from django.core import signing
+
 class DonationS(PhoneMixin, serializers.ModelSerializer):
-    amount = serializers.IntegerField(min_value=10, max_value=250000)
-    class Meta: model = Donation; fields = ["id", "phone", "amount", "status"]; read_only_fields = ["id", "status"]
+    token = serializers.SerializerMethodField()
+    def get_token(self, obj): return signing.dumps(obj.id, salt="donation-status")
+    amount = serializers.IntegerField(min_value=1, max_value=250000)  # KSh 1 is the M-Pesa minimum
+    class Meta: model = Donation; fields = ["id", "phone", "amount", "status", "token"]; read_only_fields = ["id", "status", "token"]
 
 class VolunteerS(PhoneMixin, serializers.ModelSerializer):
     class Meta: model = Volunteer; fields = ["name", "phone", "ward", "role", "consent"]

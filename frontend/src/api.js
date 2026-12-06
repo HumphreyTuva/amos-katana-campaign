@@ -11,13 +11,13 @@ export async function post(path, data) {
   return r.json();
 }
 export function useForm(path) {
-  const [state, setState] = useState("idle"), [error, setError] = useState("");
+  const [state, setState] = useState("idle"), [error, setError] = useState(""), [data, setData] = useState(null);
   const submit = async (e, extra = {}) => {
     e.preventDefault(); const f = e.currentTarget;
     if (!f.checkValidity()) return f.reportValidity();
     setState("busy"); setError("");
-    try { await post(path, { ...Object.fromEntries(new FormData(f)), ...extra }); setState("ok"); f.reset(); }
+    try { setData(await post(path, { ...Object.fromEntries(new FormData(f)), ...extra })); setState("ok"); f.reset(); }
     catch (x) { setError(x.message); setState("err"); }
   };
-  return { state, error, submit };
+  return { state, error, data, submit, reset: () => { setState("idle"); setData(null); } };
 }
