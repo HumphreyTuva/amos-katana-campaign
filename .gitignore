@@ -1,0 +1,23 @@
+# Python / Django
+venv/
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+
+# Secrets (keep .env.example, never commit .env)
+.env
+.env.*
+!.env.example
+
+# Node / Vite
+node_modules/
+dist/
+
+# Editor / OS / logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
