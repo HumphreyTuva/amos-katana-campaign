@@ -3,11 +3,12 @@ from django.db.models import Count, Sum
 from rest_framework import generics
 from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.exceptions import APIException
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from . import mpesa
 from .models import *
+from .permissions import CanManageCampaign
 from .serializers import *
 
 class FormThrottle(AnonRateThrottle): rate = "10/min"; scope = "form"
@@ -69,7 +70,7 @@ def mpesa_callback(request, token):
     return Response({"ResultCode": 0, "ResultDesc": "Accepted"})
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([CanManageCampaign])
 def stats(request):
     return Response({
         "supporters": Supporter.objects.count(), "volunteers": Volunteer.objects.count(), "feedback_open": Feedback.objects.filter(handled=False).count(),

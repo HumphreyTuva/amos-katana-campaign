@@ -26,7 +26,7 @@ function Login({ onDone }) {
     try {
       const r = await fetch(`${BASE}/api/admin/login/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
       const d = await r.json(); if (!r.ok) throw new Error(d.detail || "Could not sign in. Try again in a minute.");
-      sessionStorage.setItem("adm_token", d.token); onDone(d.token);
+      sessionStorage.setItem("adm_token", d.token); onDone(d);
     } catch (x) { setErr(x.message); } setBusy(false);
   };
   return (
@@ -50,6 +50,80 @@ function Login({ onDone }) {
         <button className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         <a href="/" className="text-center text-sm font-bold text-brand hover:underline">← Back to the campaign site</a>
       </form>
+    </div>
+  );
+}
+
+function ChangePassword({ onChanged, onLogout }) {
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    const form = e.currentTarget, values = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      const d = await call("password/", "POST", values);
+      sessionStorage.setItem("adm_token", d.token);
+      form.reset();
+      onChanged(d);
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="min-h-screen grid place-items-center bg-gradient-to-br from-navy to-deep p-4">
+      <form onSubmit={submit} className="w-full max-w-md grid gap-4 rounded-3xl bg-white p-7 shadow-2xl">
+        <div><p className="text-sm font-bold uppercase tracking-wide text-accent">One more step</p><h1 className="mt-1 text-2xl font-extrabold text-navy">Change your password</h1>
+          <p className="mt-2 text-sm text-slate-600">Your administrator provided a temporary password. Choose a new password before continuing.</p></div>
+        <label>Temporary password<input name="current_password" type="password" autoComplete="current-password" required autoFocus /></label>
+        <label>New password<input name="new_password" type="password" autoComplete="new-password" minLength="8" required /></label>
+        <label>Confirm new password<input name="confirm_password" type="password" autoComplete="new-password" minLength="8" required /></label>
+        {err && <div className="ok !bg-red-700" role="alert">{err}</div>}
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Updating…" : "Set new password"}</button>
+        <button type="button" onClick={onLogout} className="text-sm font-bold text-slate-500 hover:text-navy">Sign out</button>
+      </form>
+    </div>
+  );
+}
+
+function AdminUsers() {
+  const [admins, setAdmins] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [created, setCreated] = useState("");
+  const load = useCallback(() => call("users/").then(setAdmins).catch((x) => setErr(x.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(""); setCreated("");
+    const form = e.currentTarget, values = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      const d = await call("users/", "POST", values);
+      setCreated(`Admin account “${d.username}” created. They must change this temporary password at first sign-in.`);
+      form.reset();
+      await load();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="grid gap-6">
+      <div><h1 className="text-2xl font-extrabold text-navy">Admin accounts</h1>
+        <p className="mt-1 text-sm text-slate-600">Create staff accounts for the campaign dashboard. New admins must replace their temporary password before using it.</p></div>
+      <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-white p-5 shadow-card sm:grid-cols-2">
+        <label>Username<input name="username" autoComplete="off" maxLength="150" required /></label>
+        <label>Temporary password<input name="default_password" type="password" autoComplete="new-password" minLength="8" required /></label>
+        {err && <div className="ok !bg-red-700 sm:col-span-2" role="alert">{err}</div>}
+        {created && <div className="ok sm:col-span-2" role="status">{created}</div>}
+        <div className="sm:col-span-2"><button className="btn btn-primary" disabled={busy}>{busy ? "Creating…" : "Create admin"}</button></div>
+      </form>
+      <section className="overflow-x-auto rounded-2xl bg-white shadow-card">
+        <h2 className="px-5 py-4 font-extrabold text-navy">Existing admins</h2>
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-slate-500"><tr><th className="px-5 py-3">Username</th><th className="px-5 py-3">Password status</th></tr></thead>
+          <tbody>{admins === null
+            ? <tr><td colSpan="2" className="px-5 py-6 text-slate-500">Loading…</td></tr>
+            : admins.length === 0
+              ? <tr><td colSpan="2" className="px-5 py-6 text-slate-500">No admin accounts yet.</td></tr>
+              : admins.map((admin) => <tr key={admin.username} className="border-t border-slate-100">
+                <td className="px-5 py-3 font-semibold">{admin.username}</td>
+                <td className="px-5 py-3">{admin.must_change_password ? "Temporary password — change required" : "Set"}</td>
+              </tr>)}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }
@@ -150,6 +224,7 @@ function Resource({ path, title, cols, fields = [], create = true, edit = true, 
 const T = (k) => ({ h: k[0].toUpperCase() + k.slice(1), r: (o) => o[k] });
 const VIEWS = {
   overview: { label: "Overview", el: () => <Overview /> },
+  admins: { label: "Admin accounts", el: () => <AdminUsers /> },
   supporters: { label: "Supporters", el: () => (
     <Resource path="supporters" title="Supporters" hint="Only record people who agreed to be contacted. Consent is required and the time is stored automatically. National ID numbers are deliberately not stored."
       cols={[T("name"), T("phone"), { h: "Ward", r: (o) => o.ward }, { h: "Polling station", r: (o) => o.station_name }, { h: "Village", r: (o) => o.village_name }, { h: "Homestead", r: (o) => o.homestead_name }, { h: "Born", r: (o) => o.year_of_birth || "" }, { h: "Consent given", r: (o) => fmt(o.consent_at) }]}
@@ -205,26 +280,50 @@ const VIEWS = {
 };
 
 export default function Admin() {
-  const [token, setToken] = useState(tok()), [view, setView] = useState(location.hash.slice(1) in VIEWS ? location.hash.slice(1) : "overview");
+  const [token, setToken] = useState(tok()), [mustChange, setMustChange] = useState(false), [isSuperuser, setIsSuperuser] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(!!tok());
+  const [sessionError, setSessionError] = useState(""), [sessionAttempt, setSessionAttempt] = useState(0);
+  const [view, setView] = useState(location.hash.slice(1) in VIEWS ? location.hash.slice(1) : "overview");
   useEffect(() => { document.title = "Campaign admin"; const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex"; document.head.appendChild(m); }, []);
   useEffect(() => { history.replaceState(null, "", "#" + view); }, [view]);
-  if (!token) return <Login onDone={setToken} />;
-  const out = async () => { try { await call("logout/", "POST"); } catch { /* ignore */ } sessionStorage.removeItem("adm_token"); setToken(null); };
-  const keys = Object.keys(VIEWS);
+  useEffect(() => {
+    if (!token) { setSessionLoading(false); return; }
+    let active = true;
+    call("session/").then((d) => {
+      if (!active) return;
+      setMustChange(d.must_change_password); setIsSuperuser(d.is_superuser); setSessionError(""); setSessionLoading(false);
+    }).catch((x) => { if (active) { setSessionError(x.message); setSessionLoading(false); } });
+    return () => { active = false; };
+  }, [token, sessionAttempt]);
+  const onLogin = (d) => {
+    setToken(d.token); setMustChange(d.must_change_password); setIsSuperuser(d.is_superuser); setSessionError(""); setSessionLoading(false);
+  };
+  const out = async () => { try { await call("logout/", "POST"); } catch { /* ignore */ } sessionStorage.removeItem("adm_token"); setToken(null); setMustChange(false); setIsSuperuser(false); };
+  const changedPassword = (d) => { setToken(d.token); setMustChange(false); setSessionError(""); setSessionLoading(false); };
+  if (!token) return <Login onDone={onLogin} />;
+  if (sessionLoading) return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm font-semibold text-slate-500">Checking admin access…</div>;
+  if (sessionError) return <div className="min-h-screen grid place-items-center bg-slate-50 p-4"><div className="grid max-w-md gap-4 rounded-2xl bg-white p-6 shadow-card">
+    <p className="font-bold text-red-700" role="alert">Could not verify admin access: {sessionError}</p>
+    <button className="btn btn-primary" onClick={() => { setSessionError(""); setSessionLoading(true); setSessionAttempt((n) => n + 1); }}>Try again</button>
+    <button className="text-sm font-bold text-slate-500 hover:text-navy" onClick={out}>Sign out</button>
+  </div></div>;
+  if (mustChange) return <ChangePassword onChanged={changedPassword} onLogout={out} />;
+  const keys = Object.keys(VIEWS).filter((key) => key !== "admins" || isSuperuser);
+  const activeView = view === "admins" && !isSuperuser ? "overview" : view;
   return (
     <div className="min-h-screen bg-slate-50 md:flex">
       <aside className="hidden md:flex w-60 shrink-0 flex-col bg-gradient-to-b from-navy to-deep text-white sticky top-0 h-screen">
         <div className="px-5 py-5 border-b border-white/10"><b className="text-lg font-extrabold">AMOS KATANA</b><p className="text-xs text-blue-200">Campaign admin</p></div>
         <nav className="flex-1 overflow-auto p-3 grid content-start gap-1" aria-label="Admin">
-          {keys.map((k) => <button key={k} onClick={() => setView(k)} className={"rounded-xl px-4 py-2.5 text-left font-semibold transition " + (view === k ? "bg-white/15" : "hover:bg-white/10 text-blue-100")}>{VIEWS[k].label}</button>)}
+          {keys.map((k) => <button key={k} onClick={() => setView(k)} className={"rounded-xl px-4 py-2.5 text-left font-semibold transition " + (activeView === k ? "bg-white/15" : "hover:bg-white/10 text-blue-100")}>{VIEWS[k].label}</button>)}
         </nav>
         <div className="p-3 border-t border-white/10 grid gap-2"><a href="/" className="rounded-xl px-4 py-2 text-sm text-blue-200 hover:bg-white/10">View public site</a><button onClick={out} className="rounded-xl px-4 py-2 text-left text-sm font-bold text-gold hover:bg-white/10">Sign out</button></div>
       </aside>
       <div className="md:hidden sticky top-0 z-20 bg-navy text-white">
         <div className="flex items-center justify-between px-4 h-12"><b>Campaign admin</b><button onClick={out} className="text-sm font-bold text-gold">Sign out</button></div>
-        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2.5" aria-label="Admin">{keys.map((k) => <button key={k} onClick={() => setView(k)} className={"shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold " + (view === k ? "bg-white text-navy" : "bg-white/10")}>{VIEWS[k].label}</button>)}</nav>
+        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2.5" aria-label="Admin">{keys.map((k) => <button key={k} onClick={() => setView(k)} className={"shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold " + (activeView === k ? "bg-white text-navy" : "bg-white/10")}>{VIEWS[k].label}</button>)}</nav>
       </div>
-      <main className="min-w-0 flex-1 p-4 md:p-8"><div key={view} className="rise mx-auto max-w-6xl">{VIEWS[view].el()}</div></main>
+      <main className="min-w-0 flex-1 p-4 md:p-8"><div key={activeView} className="rise mx-auto max-w-6xl">{VIEWS[activeView].el()}</div></main>
     </div>
   );
 }

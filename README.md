@@ -20,7 +20,8 @@ Production: set VITE_API_URL to your API domain, then npm run build.
 
 ## Custom admin (React)
 Run both servers, then open http://localhost:5173/manage and sign in with a staff account (the superuser you created).
-After updating, run once in backend: python manage.py migrate   (adds the login-token tables)
+The superuser can create staff accounts from the Admin accounts section and set a temporary password. Each new admin must change it at first sign-in before accessing campaign data.
+After updating, run once in backend: python manage.py migrate   (adds the login-token and first-password-change tables)
 The admin talks to /api/admin/* with token login. The Django admin at /manage-campaign/ still works as a backup.
 Production: your web host must serve index.html for the /manage path (single-page-app fallback), and DEBUG must be off.
 

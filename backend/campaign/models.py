@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -90,3 +91,7 @@ class Supporter(models.Model):
         if self.consent_given and not self.consent_at: self.consent_at = timezone.now()
         super().save(*a, **k)
     def __str__(self): return self.name
+
+class AdminPasswordStatus(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_password_status")
+    must_change_password = models.BooleanField(default=False)
