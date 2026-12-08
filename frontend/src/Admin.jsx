@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-const BASE = import.meta.env.VITE_API_URL || "";
+const BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://amoskatana.pythonanywhere.com" : "");
 const tok = () => sessionStorage.getItem("adm_token");
 async function call(path, method = "GET", body) {
   const r = await fetch(`${BASE}/api/admin/${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Token ${tok()}` }, body: body ? JSON.stringify(body) : undefined });

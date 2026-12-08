@@ -1,5 +1,5 @@
 import { useState } from "react";
-const BASE = import.meta.env.VITE_API_URL || "";
+const BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://amoskatana.pythonanywhere.com" : "");
 export async function get(path) { const r = await fetch(`${BASE}/api/${path}`); if (!r.ok) throw new Error("Request failed"); return r.json(); }
 export async function post(path, data) {
   const r = await fetch(`${BASE}/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
