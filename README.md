@@ -1,38 +1,179 @@
-# Amos Katana – MP Magarini 2027 (React + Django)
+# Amos Katana - MP Magarini 2027 Campaign
 
-## Backend (Windows PowerShell)
+A full-stack campaign website for Amos Katana's 2027 Magarini Constituency campaign.
+
+- Public React site: campaign agenda, story, plan, news, media, donations, volunteer sign-up, and feedback
+- React campaign dashboard: content management, supporter records, volunteers, donations, and feedback
+- Django REST API: public forms and authenticated team tools
+- Django admin: backup administration at `/manage-campaign/`
+- M-Pesa Daraja STK Push support for Paybill or Buy Goods Till payments
+
+## Technology
+
+| Part | Stack |
+| --- | --- |
+| Frontend | React 18, Vite 5, Tailwind CSS 3 |
+| Backend | Django 5, Django REST Framework |
+| Database | SQLite (development) |
+| Authentication | Django users and DRF tokens |
+| Payments | Safaricom Daraja M-Pesa API |
+
+## Project layout
+
+```text
+frontend/
+  src/
+    App.jsx          Public campaign website
+    Admin.jsx        Campaign dashboard
+    api.js           Public API client
+    config.js        Contact details, slogans, and fixed campaign text
+backend/
+  config/            Django project settings and URLs
+  campaign/          Models, API endpoints, serializers, and dashboard permissions
+  db.sqlite3         Local development database
+```
+
+## Local setup on Windows
+
+Open two terminals at the repository root.
+
+### 1. Backend
+
+```powershell
 cd backend
-python -m venv venv; .\venv\Scripts\Activate.ps1
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-copy .env.example .env      # settings.py reads this file automatically
-python manage.py makemigrations campaign
+Copy-Item .env.example .env
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
+```
 
-Admin (private): http://localhost:8000/manage-campaign/
-Create Ward > Polling station > Villages > Homesteads there. Supporters can only be saved with consent ticked.
-For M-Pesa callbacks in development, expose the server with a tunnel and set MPESA_CALLBACK_BASE to its https URL.
+The API will run at `http://localhost:8000`. Django admin is available at `http://localhost:8000/manage-campaign/`.
 
-## Frontend
-cd frontend && npm install && npm run dev   # http://localhost:5173 (proxies /api to :8000)
-Production: set VITE_API_URL to your API domain, then npm run build.
+Before starting Django, set at least `DJANGO_SECRET_KEY` in `backend/.env`. Keep `DEBUG=1` for local development.
 
-## Custom admin (React)
-Run both servers, then open http://localhost:5173/manage and sign in with a staff account (the superuser you created).
-The superuser can create staff accounts from the Admin accounts section and set a temporary password. Each new admin must change it at first sign-in before accessing campaign data.
-After updating, run once in backend: python manage.py migrate   (adds the login-token and first-password-change tables)
-The admin talks to /api/admin/* with token login. The Django admin at /manage-campaign/ still works as a backup.
-Production: your web host must serve index.html for the /manage path (single-page-app fallback), and DEBUG must be off.
+### 2. Frontend
 
-## After updating from an older zip
-cd backend; python manage.py makemigrations campaign; python manage.py migrate
-(adds Media, News, My Story and My Plan; the old Video table is replaced by Media)
-Edit frontend/src/config.js for phone/email, the Till number and bank details, and the fixed wording.
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-## M-Pesa STK push (Daraja)
-1. Test in the sandbox first (shortcode 174379 and the sandbox passkey from the Daraja portal). Keep the defaults in .env.
-2. MPESA_CALLBACK_BASE must be a public https address (e.g. your live domain or a tunnel such as ngrok). localhost will not receive callbacks.
-3. For a Buy Goods Till: go live on the Daraja portal for that till, then set MPESA_ENV=production, MPESA_TILL_NUMBER=<till>,
-   MPESA_SHORTCODE=<the store/head-office number shown on the portal>, and that till's own consumer key, secret and passkey.
-4. If a payment prompt does not arrive, the real reason is printed in the terminal where runserver is running.
+Open `http://localhost:5173`.
+
+For local API calls, set `VITE_API_URL=http://localhost:8000` in `frontend/.env` or update the Vite proxy in `frontend/vite.config.js`. If `VITE_API_URL` is omitted, the frontend uses the deployed PythonAnywhere URL in production builds.
+
+## Backend configuration
+
+`backend/.env` is loaded automatically. Copy `.env.example` and use a strong, random secret outside local development.
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing secret; required |
+| `DEBUG` | `1` for local development, otherwise `0` |
+| `ALLOWED_HOSTS` | Comma-separated Django hostnames |
+| `CORS_ORIGINS` | Comma-separated frontend origins |
+| `MPESA_ENV` | `sandbox` or `production` |
+| `MPESA_CONSUMER_KEY` | Daraja consumer key |
+| `MPESA_CONSUMER_SECRET` | Daraja consumer secret |
+| `MPESA_SHORTCODE` | Paybill or Daraja store/head-office shortcode |
+| `MPESA_TILL_NUMBER` | Optional Buy Goods Till number |
+| `MPESA_PASSKEY` | Daraja passkey |
+| `MPESA_CALLBACK_BASE` | Public HTTPS base URL used for M-Pesa callbacks |
+| `MPESA_CALLBACK_TOKEN` | Random secret included in the callback path |
+
+Never commit `backend/.env`. The repository ignores environment files, local databases, virtual environments, Node dependencies, and build output.
+
+## Campaign configuration
+
+Edit `frontend/src/config.js` to update:
+
+- Campaign and WhatsApp contact details
+- Payment Till and bank information
+- Campaign slogans
+- The candidate's call to the people
+- Fixed fallback story and plan text
+
+Public data managed in Django can also be added through the React dashboard or Django admin.
+
+## Campaign dashboard
+
+Open `http://localhost:5173/manage` and sign in with a staff account.
+
+The dashboard can manage:
+
+- Overview statistics
+- Campaign pillars
+- Media and press items
+- News posts
+- Story chapters
+- Plan steps
+- Ward, polling station, village, and homestead records
+- Consent-based supporters
+- Volunteers
+- Donations
+- Feedback
+- Staff accounts
+
+A staff account is also created by `python manage.py createsuperuser`. Django superusers can create additional staff accounts from the **Admin accounts** section. New accounts receive a temporary password and must change it before accessing campaign data.
+
+The dashboard uses `/api/admin/*` endpoints and Django REST Framework token authentication. Supporter and volunteer records require consent.
+
+## M-Pesa setup
+
+1. Start in the Daraja sandbox with the sandbox shortcode, consumer key, consumer secret, and passkey.
+2. Set a public HTTPS callback address in `MPESA_CALLBACK_BASE`.
+3. For local callbacks, expose port 8000 with a secure tunnel and use its public HTTPS URL.
+4. Keep `localhost` out of `MPESA_CALLBACK_BASE`; Safaricom cannot send callbacks to it.
+5. For a Buy Goods Till, set `MPESA_TILL_NUMBER` to the Till number. Set `MPESA_SHORTCODE` to the store or head-office shortcode shown in Daraja.
+6. Switch to `MPESA_ENV=production` only after the Till or Paybill is approved and live credentials are available.
+
+If an STK Push is not received, inspect the Django terminal for the Daraja error response.
+
+## Database updates
+
+After pulling a new migration or updating the project:
+
+```powershell
+cd backend
+python manage.py makemigrations campaign
+python manage.py migrate
+```
+
+## Tests
+
+Run the Django test suite from the backend directory:
+
+```powershell
+cd backend
+python manage.py test
+```
+
+Build the frontend to verify the production bundle:
+
+```powershell
+cd frontend
+npm run build
+```
+
+## Production checklist
+
+- Set `DEBUG=0`.
+- Set a strong `DJANGO_SECRET_KEY`.
+- Set `ALLOWED_HOSTS` and `CORS_ORIGINS` for the deployed domains.
+- Set `VITE_API_URL` to the public backend origin before building the frontend.
+- Configure HTTPS and a public M-Pesa callback URL.
+- Run migrations and collect static files:
+
+```powershell
+cd backend
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+- Serve the React `dist` directory with a single-page fallback: `/manage` must serve `index.html`.
+- Keep the `backend/.env`, database credentials, and M-Pesa credentials outside version control.
